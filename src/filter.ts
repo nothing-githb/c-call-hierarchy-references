@@ -25,7 +25,9 @@ export function getRuntimeFilter(): string | undefined {
 
 /**
  * The interactive **Filter** box — the single source of filtering. Matches the
- * query against the symbol NAME and the relative PATH (either may match):
+ * query against the symbol NAME and the relative PATH (either may match). The
+ * query is whitespace-separated terms, all of which must hold; a term that
+ * starts with `!` hides what it matches. Each term is:
  *   - `/regex/flags` → regular expression,
  *   - contains `*` or `?` → glob,
  *   - otherwise → case-insensitive "contains".

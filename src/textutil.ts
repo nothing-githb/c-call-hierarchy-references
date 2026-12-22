@@ -231,14 +231,53 @@ function globToRegExp(glob: string): RegExp {
 }
 
 /**
+ * Split a filter query into its whitespace-separated terms. A term that starts
+ * with `!` is an exclusion; a lone `!` is ignored.
+ */
+function queryTerms(query: string): { include: string[]; exclude: string[] } {
+  const include: string[] = [];
+  const exclude: string[] = [];
+  for (const t of query.split(/\s+/)) {
+    if (t.startsWith('!')) {
+      if (t.length > 1) {
+        exclude.push(t.slice(1));
+      }
+    } else if (t) {
+      include.push(t);
+    }
+  }
+  return { include, exclude };
+}
+
+/**
  * Ranges of `text` (a symbol name) that the search `query` matches, for
  * highlighting in a tree label. `[start, end)` pairs, left-to-right,
- * non-overlapping. A plain query highlights every case-insensitive occurrence;
- * a `/regex/flags` query highlights each match in the name. A glob matches the
- * whole *path* (not a substring of the name), so it highlights nothing. Empty
- * when there is no match — callers fall back to a plain string label.
+ * non-overlapping. Only the include terms highlight (an `!term` hides nodes, so
+ * a shown node never contains it). A plain term highlights every
+ * case-insensitive occurrence; a `/regex/flags` term highlights each match in
+ * the name. A glob matches the whole *path* (not a substring of the name), so
+ * it highlights nothing. Empty when there is no match — callers fall back to a
+ * plain string label.
  */
 export function queryHighlights(text: string, query: string): [number, number][] {
+  const ranges = queryTerms(query)
+    .include.flatMap((t) => termHighlights(text, t))
+    .sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  // Two terms can match overlapping parts of the name: merge them.
+  const out: [number, number][] = [];
+  for (const r of ranges) {
+    const last = out[out.length - 1];
+    if (last && r[0] <= last[1]) {
+      last[1] = Math.max(last[1], r[1]);
+    } else {
+      out.push([r[0], r[1]]);
+    }
+  }
+  return out;
+}
+
+/** Highlight ranges of one include term in `text` (see queryHighlights). */
+function termHighlights(text: string, query: string): [number, number][] {
   if (!text || !query) {
     return [];
   }
@@ -283,8 +322,22 @@ export function queryHighlights(text: string, query: string): [number, number][]
   return out;
 }
 
-/** Match `query` against any candidate (name / path): regex, glob, or contains. */
+/**
+ * Match a filter `query` against the candidates (name / path). The query is
+ * whitespace-separated terms; every term must hold. A plain term must match a
+ * candidate; an `!term` must match none of them. `sch !test` = "sch" in the
+ * name or path, and "test" in neither. An empty query matches everything.
+ */
 export function matchesQuery(query: string, candidates: string[]): boolean {
+  const { include, exclude } = queryTerms(query);
+  return (
+    include.every((t) => matchesTerm(t, candidates)) &&
+    !exclude.some((t) => matchesTerm(t, candidates))
+  );
+}
+
+/** Match one term against any candidate: regex, glob, or contains. */
+function matchesTerm(query: string, candidates: string[]): boolean {
   if (!query) {
     return true;
   }

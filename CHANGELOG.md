@@ -3,6 +3,25 @@
 All notable changes to **C Call Hierarchy & References** are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.1.34]
+
+### Fixed
+- **Clicking a call-tree node or a reference now jumps straight to the location** instead of first painting the
+  file at the top and then scrolling down to it. Opening a not-yet-open file used to flash its top before the
+  jump; the document is now opened already scrolled to the target range (the reveal is passed to
+  `showTextDocument` up front), so there's no visible bounce.
+
+### Added
+- **Keyboard navigation in the References view now matches the call tree.** Arrow through references and press
+  **Enter** to preview each one (focus stays in the tree); press **Shift+Enter** to open the selected reference
+  in a **real editor and move focus there** to edit it — the same browse-then-edit flow the call tree already
+  had. Scoped to the References view, so it never collides with the call tree's own Shift+Enter.
+- **"Not" terms in the Filter box.** A term that starts with `!` hides the functions / references it matches
+  (by name or path; contains, glob or regex). The box now takes several space-separated terms that must all
+  hold, so `sch !test !src/mock/**` keeps names/paths with `sch` and drops anything with `test` or under
+  `src/mock/`. Only the include terms are highlighted. A space now separates terms, so a regex writes a
+  space as `\s`.
+
 ## [0.1.33]
 
 ### Fixed

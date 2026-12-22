@@ -148,16 +148,27 @@ suite(`v0.1.15 features [${PROVIDER}]`, () => {
     const shiftEnter = (pkg.contributes.keybindings || []).filter(
       (k) => (k.key || '').toLowerCase() === 'shift+enter',
     );
-    assert.strictEqual(shiftEnter.length, 1, 'exactly one shift+enter keybinding');
-    assert.strictEqual(
-      shiftEnter[0].command,
-      'cCallHierarchyReferences.openInEditor',
-      'shift+enter is bound to openInEditor',
+    // Two shift+enter bindings — one per view — each scoped to its focused view so
+    // they never collide: the call tree opens the previewed call site, the
+    // references view opens the selected reference.
+    assert.strictEqual(shiftEnter.length, 2, 'two shift+enter keybindings (call tree + references)');
+    const treeBinding = shiftEnter.find(
+      (k) => k.when === 'focusedView == cCallHierarchyReferences.tree',
     );
+    assert.ok(treeBinding, 'a shift+enter binding is scoped to the call tree');
     assert.strictEqual(
-      shiftEnter[0].when,
-      'focusedView == cCallHierarchyReferences.tree',
-      'shift+enter only fires while the call tree is focused',
+      treeBinding.command,
+      'cCallHierarchyReferences.openInEditor',
+      'call-tree shift+enter is bound to openInEditor',
+    );
+    const refBinding = shiftEnter.find(
+      (k) => k.when === 'focusedView == cCallHierarchyReferences.references',
+    );
+    assert.ok(refBinding, 'a shift+enter binding is scoped to the references view');
+    assert.strictEqual(
+      refBinding.command,
+      'cCallHierarchyReferences.references.openInEditor',
+      'references shift+enter is bound to references.openInEditor',
     );
 
     const cmds = await vscode.commands.getCommands(true);
@@ -179,6 +190,40 @@ suite(`v0.1.15 features [${PROVIDER}]`, () => {
     assert.strictEqual(ed.document.uri.toString(), previewed.uri, 'opened the previewed file');
     assert.strictEqual(ed.selection.active.line, previewed.line, 'opened at the previewed line');
     console.log(`  Shift+Enter opens previewed ${previewed.uri.split('/').pop()}#${previewed.line} in a real editor ✔`);
+  });
+
+  test('References Shift+Enter: command registered + targetOf resolves the selected leaf (v0.1.34)', async function () {
+    this.timeout(60000);
+    // The references view gets its own Shift+Enter (references.openInEditor),
+    // which opens the SELECTED reference row in a real editor. The manifest wiring
+    // is asserted in the shift+enter test above; here we assert the command exists
+    // and that the provider's targetOf — which the command reads the selected
+    // row through — resolves a leaf's location and ignores folder/file rows.
+    const cmds = await vscode.commands.getCommands(true);
+    assert.ok(
+      cmds.includes('cCallHierarchyReferences.references.openInEditor'),
+      'references.openInEditor registered',
+    );
+
+    const uri = vscode.Uri.file('/tmp/x.c');
+    const range = new vscode.Range(4, 2, 4, 7);
+    const leaf = { kind: 'leaf', ref: { location: { uri, range }, kind: 0 } };
+    const target = api.references.targetOf(leaf);
+    assert.ok(target, 'targetOf resolves a leaf');
+    assert.strictEqual(target.uri.toString(), uri.toString(), 'leaf → its file');
+    assert.strictEqual(target.range.start.line, 4, 'leaf → its line');
+    // Folder / file rows have no single location, so Shift+Enter is a no-op there.
+    assert.strictEqual(
+      api.references.targetOf({ kind: 'folder', label: 'src', path: 'src', depth: 0, children: [] }),
+      undefined,
+      'targetOf ignores a folder row',
+    );
+    assert.strictEqual(
+      api.references.targetOf({ kind: 'file', uri, refs: [], showDir: false }),
+      undefined,
+      'targetOf ignores a file row',
+    );
+    console.log('  references.openInEditor registered; targetOf resolves leaf, ignores folder/file ✔');
   });
 
   test('Open in editor walks a ×N node\'s call sites — per-node, no leak (v0.1.18)', async function () {

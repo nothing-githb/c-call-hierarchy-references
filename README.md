@@ -65,9 +65,14 @@ A fixed **Filter** pane at the top searches by **function name or path** across 
 | `bus` | case-insensitive **contains** (name or path) |
 | `src/net/**` | **glob** |
 | `/drv_\d+/` | **regular expression** |
+| `!test` | **not**: hides what the term matches (any of the forms above) |
+| `sch !test !src/mock/**` | several terms: **all** must hold (has `sch`, no `test`, not under `src/mock/`) |
+
+Terms are separated by spaces, so a regex term writes a space as `\s` and a glob term as `?`.
 
 Matches are also **highlighted in the call tree** — the part of the function **name** (or, when the query
 matches the **path**, the path shown next to the name) is tinted, so it's clear at a glance why a node is shown.
+Only the include terms are tinted; `!` terms only hide nodes.
 
 ---
 

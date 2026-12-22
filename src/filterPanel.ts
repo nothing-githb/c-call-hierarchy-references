@@ -117,7 +117,7 @@ export class FilterPanelProvider implements vscode.WebviewViewProvider {
   <span class="chip d" data-k="d" title="Declaration / definition">d</span>
   <span class="chip u" data-k="u" title="Unknown">·</span>
 </div>
-<div class="hint">Name/path: contains · <code>src/**</code> glob · <code>/re/</code> regex. Chips filter the References view.</div>
+<div class="hint">Name/path: contains · <code>src/**</code> glob · <code>/re/</code> regex · <code>!test</code> exclude (terms combine: <code>sch !test</code>). Chips filter the References view.</div>
 <script nonce="${nonce}">
 const vscode = acquireVsCodeApi();
 const f = document.getElementById('f');

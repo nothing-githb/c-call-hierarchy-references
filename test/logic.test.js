@@ -122,6 +122,21 @@ eq(matchesQuery('bus', ['bus_write', 'x.c']), true, 'contains name');
 eq(matchesQuery('net', ['foo', 'src/net/x.c']), true, 'contains path');
 eq(matchesQuery('zzz', ['foo', 'src/x.c']), false, 'contains none');
 eq(matchesQuery('bus*', ['bus_write', 'x.c']), true, 'glob name');
+eq(matchesQuery('', ['foo', 'x.c']), true, 'empty query → all');
+eq(matchesQuery('!test', ['foo', 'src/x.c']), true, '!test keeps non-match');
+eq(matchesQuery('!test', ['test_foo', 'src/x.c']), false, '!test hides name match');
+eq(matchesQuery('!test', ['foo', 'test/x.c']), false, '!test hides path match');
+eq(matchesQuery('!TEST', ['test_foo', 'x.c']), false, '!term is case-insensitive');
+eq(matchesQuery('!src/mock/**', ['foo', 'src/mock/m.c']), false, '!glob hides');
+eq(matchesQuery('!/^drv_\\d+$/', ['drv_3', 'x.c']), false, '!regex hides');
+eq(matchesQuery('!/^drv_\\d+$/', ['drv_x', 'x.c']), true, '!regex keeps non-match');
+eq(matchesQuery('sch !test', ['sch_start', 'src/sched.c']), true, 'sch !test: sch_start shown');
+eq(matchesQuery('sch !test', ['sch_test', 'src/sched.c']), false, 'sch !test: sch_test hidden');
+eq(matchesQuery('sch !test', ['foo', 'src/x.c']), false, 'sch !test: foo hidden (no sch)');
+eq(matchesQuery('bus write', ['bus_write', 'x.c']), true, 'two terms: both hold');
+eq(matchesQuery('bus read', ['bus_write', 'x.c']), false, 'two terms: one fails');
+eq(matchesQuery('  bus  ', ['bus_write', 'x.c']), true, 'surrounding spaces ignored');
+eq(matchesQuery('!', ['foo', 'x.c']), true, 'lone ! ignored');
 
 console.log('# call-site cursor (×N walk — per-node, no leak)');
 {
@@ -165,6 +180,10 @@ eq(queryHighlights('bus_write', 'bus*'), [], 'glob → [] (matches path, not a n
 eq(queryHighlights('bus_write', ''), [], 'empty query → []');
 eq(queryHighlights('', 'bus'), [], 'empty text → []');
 eq(queryHighlights('bus', '/[/'), [], 'malformed regex → []');
+eq(queryHighlights('bus_write', '!bus'), [], '!term → no highlight');
+eq(queryHighlights('bus_write', 'write !test'), [[4, 9]], 'only include terms highlight');
+eq(queryHighlights('bus_write', 'write bus'), [[0, 3], [4, 9]], 'two terms → sorted ranges');
+eq(queryHighlights('bus_write', 'us_w bus'), [[0, 5]], 'overlapping ranges merge');
 
 console.log(fail === 0 ? `\nALL PASS (logic)` : `\n${fail} FAILED`);
 process.exit(fail ? 1 : 0);

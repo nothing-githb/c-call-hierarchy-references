@@ -57,9 +57,14 @@ export function activate(
     range: vscode.Range,
     opts: { preserveFocus: boolean; preview: boolean },
   ): Promise<void> => {
+    // Pass `selection` so VS Code opens the document ALREADY scrolled to the
+    // target range — without it a not-yet-open file first paints at the top and
+    // then jumps to the location (a visible flicker). We still revealRange below
+    // to centre it consistently and re-select in case the doc was already open.
     const editor = await vscode.window.showTextDocument(uri, {
       preserveFocus: opts.preserveFocus,
       preview: opts.preview,
+      selection: range,
     });
     editor.selection = new vscode.Selection(range.start, range.end);
     editor.revealRange(range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
@@ -207,6 +212,20 @@ export function activate(
       (uri: vscode.Uri, range: vscode.Range) =>
         revealAt(uri, range, { preserveFocus: true, preview: true }),
     ),
+    // Shift+Enter in the References view: open the selected reference in a REAL
+    // editor and move focus there (to edit it) — the references analogue of the
+    // call tree's Shift+Enter. Each reference is a single location (no ×N walk),
+    // so it acts on the currently selected row rather than a preview cursor:
+    // arrow to a row (previewing on Enter, focus stays) then Shift+Enter to open
+    // it for real. Bound to a keybinding scoped to the references view.
+    vscode.commands.registerCommand('cCallHierarchyReferences.references.openInEditor', () => {
+      const sel = refView.selection[0];
+      const target = sel && refProvider.targetOf(sel);
+      if (target) {
+        return revealAt(target.uri, target.range, { preserveFocus: false, preview: false });
+      }
+      return undefined;
+    }),
     // Explicit "open in editor": moves focus and opens a real (non-preview) tab.
     // Invoked from the inline node action, so it receives the CallNode. For a ×N
     // node (several merged call sites), each re-click walks to the NEXT site,

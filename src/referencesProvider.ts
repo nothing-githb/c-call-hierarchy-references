@@ -71,6 +71,17 @@ export class ReferencesProvider implements vscode.TreeDataProvider<RefTreeNode> 
     return this.anchor;
   }
 
+  /**
+   * The {uri,range} a node opens when activated — only leaf (single reference)
+   * nodes have one; folders/files return undefined. Used by the Shift+Enter
+   * "open in editor" keybinding, which acts on the currently selected row.
+   */
+  targetOf(node: RefTreeNode): { uri: vscode.Uri; range: vscode.Range } | undefined {
+    return node.kind === 'leaf'
+      ? { uri: node.ref.location.uri, range: node.ref.location.range }
+      : undefined;
+  }
+
   clear(): void {
     this.symbolName = '';
     this.anchor = undefined;

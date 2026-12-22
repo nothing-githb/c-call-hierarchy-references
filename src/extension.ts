@@ -15,7 +15,7 @@ export function activate(
 ): {
   tree: CallTreeProvider;
   references: ReferencesProvider;
-  setFilter: (query?: string) => void;
+  setFilter: (query?: string) => Promise<void>;
   callView: vscode.TreeView<CallNode>;
 } {
   initFilterState(context);
@@ -101,13 +101,30 @@ export function activate(
 
   let filterPanel: FilterPanelProvider | undefined;
 
+  // The call tree's "Filtered to:" line, with the totals over the expanded levels.
+  const syncFilterMessage = (): void => {
+    const query = getRuntimeFilter();
+    if (!query) {
+      callView.message = undefined;
+      return;
+    }
+    const { shown, hidden } = tree.filterCounts();
+    // Nothing expanded yet (empty tree, or the refetch after a filter change is pending).
+    if (shown + hidden === 0) {
+      callView.message = `Filtered to: ${query}`;
+      return;
+    }
+    callView.message = `Filtered to: ${query} · ${shown} shown, ${hidden} hidden`;
+  };
+  context.subscriptions.push(tree.onDidCount(syncFilterMessage));
+
   const applyPathFilter = async (): Promise<void> => {
     const active = !!getRuntimeFilter();
     await vscode.commands.executeCommand('setContext', 'cCallHierarchyReferences.pathFilterActive', active);
     tree.refresh();
     refProvider.refresh();
     filterPanel?.setValue(getRuntimeFilter());
-    callView.message = active ? `Filtered to: ${getRuntimeFilter()}` : undefined;
+    syncFilterMessage();
   };
 
   // --- Fixed filter pane: live name/path search + reference-kind chips ---
@@ -341,9 +358,9 @@ export function activate(
   return {
     tree,
     references: refProvider,
-    setFilter: (query?: string) => {
+    setFilter: (query?: string): Promise<void> => {
       setRuntimeFilter(query);
-      void applyPathFilter();
+      return applyPathFilter();
     },
     // Exposed so integration tests can drive the real view selection (reveal +
     // select) and verify Enter acts on the selected node.

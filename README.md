@@ -72,7 +72,8 @@ Terms are separated by spaces, so a regex term writes a space as `\s` and a glob
 
 Matches are also **highlighted in the call tree** — the part of the function **name** (or, when the query
 matches the **path**, the path shown next to the name) is tinted, so it's clear at a glance why a node is shown.
-Only the include terms are tinted; `!` terms only hide nodes.
+Only the include terms are tinted; `!` terms only hide nodes. The call tree's "Filtered to:" line shows how
+many calls are shown and hidden in the levels expanded so far.
 
 ---
 

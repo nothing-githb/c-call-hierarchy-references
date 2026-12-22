@@ -408,6 +408,35 @@ suite(`v0.1.15 features [${PROVIDER}]`, () => {
     }
   });
 
+  test('Filtered to: line shows shown/hidden totals of the expanded levels (v0.1.35)', async function () {
+    this.timeout(180000);
+    const rootNode = await dispatchRoots(tree);
+    if (tree.getDirection() !== 'outgoing') tree.toggleDirection();
+    const all = await tree.getChildren(rootNode); // no filter: every callee
+
+    try {
+      await api.setFilter('bus');
+      const kept = await tree.getChildren(rootNode);
+      const c = tree.filterCounts();
+      // Only the root level is fetched here; the live view may expand more nodes,
+      // so the totals are at least the root level's numbers.
+      assert.ok(c.shown >= kept.length, `shown ${c.shown} >= root-level kept ${kept.length}`);
+      assert.ok(c.hidden >= all.length - kept.length, `hidden ${c.hidden} >= root-level hidden ${all.length - kept.length}`);
+      assert.strictEqual(api.callView.message, `Filtered to: bus · ${c.shown} shown, ${c.hidden} hidden`);
+      console.log(`  ${api.callView.message} (root level: ${kept.length} kept of ${all.length}) ✔`);
+
+      await api.setFilter('!bus');
+      const keptNot = await tree.getChildren(rootNode);
+      assert.strictEqual(keptNot.length, all.length - kept.length, '!bus keeps exactly what bus hid at this level');
+      const cn = tree.filterCounts();
+      assert.strictEqual(api.callView.message, `Filtered to: !bus · ${cn.shown} shown, ${cn.hidden} hidden`);
+      console.log(`  ${api.callView.message} ✔`);
+    } finally {
+      await api.setFilter(undefined);
+    }
+    assert.strictEqual(api.callView.message, undefined, 'no filter → no Filtered to: line');
+  });
+
   test('Active filter highlights a PATH match in the label too (v0.1.25)', async function () {
     this.timeout(180000);
     const rootNode = await dispatchRoots(tree);

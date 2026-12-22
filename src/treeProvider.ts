@@ -43,6 +43,11 @@ export class CallTreeProvider implements vscode.TreeDataProvider<CallNode> {
     string,
     Promise<{ item: vscode.CallHierarchyItem; fromRanges: vscode.Range[] }[]>
   >();
+  /** Filter result of each fetched step (same keys as stepCache). */
+  private readonly counts = new Map<string, { shown: number; hidden: number }>();
+  private readonly _onDidCount = new vscode.EventEmitter<void>();
+  /** Fires when the filter totals change (a level was fetched, or a refresh). */
+  readonly onDidCount = this._onDidCount.event;
 
   getRoots(): readonly CallNode[] {
     return this.roots;
@@ -69,7 +74,24 @@ export class CallTreeProvider implements vscode.TreeDataProvider<CallNode> {
 
   refresh(): void {
     this.stepCache.clear();
+    this.counts.clear();
     this._onDidChange.fire();
+    this._onDidCount.fire();
+  }
+
+  /**
+   * Totals of the Filter over the levels fetched so far (the tree is lazy, so
+   * only expanded nodes are known). A function expanded under two parents is
+   * counted once.
+   */
+  filterCounts(): { shown: number; hidden: number } {
+    let shown = 0;
+    let hidden = 0;
+    for (const c of this.counts.values()) {
+      shown += c.shown;
+      hidden += c.hidden;
+    }
+    return { shown, hidden };
   }
 
   getParent(node: CallNode): CallNode | undefined {
@@ -83,10 +105,16 @@ export class CallTreeProvider implements vscode.TreeDataProvider<CallNode> {
     if (!p) {
       p = h
         .step(item, this.direction)
-        .then((next) =>
+        .then((next) => {
           // The Filter box matches the function name OR its path.
-          next.filter((n) => matchesRuntimeFilter(n.item.name, n.item.uri)),
-        )
+          const kept = next.filter((n) => matchesRuntimeFilter(n.item.name, n.item.uri));
+          // A refresh during the fetch replaces the cache entry: drop this stale result.
+          if (this.stepCache.get(cacheKey) === p) {
+            this.counts.set(cacheKey, { shown: kept.length, hidden: next.length - kept.length });
+            this._onDidCount.fire();
+          }
+          return kept;
+        })
         .catch(() => []);
       this.stepCache.set(cacheKey, p);
     }

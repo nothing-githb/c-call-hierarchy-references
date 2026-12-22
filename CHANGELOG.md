@@ -3,6 +3,15 @@
 All notable changes to **C Call Hierarchy & References** are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.1.35]
+
+### Added
+- **Filter totals in the call tree.** The "Filtered to:" line now also says how many calls the filter
+  shows and hides, e.g. `Filtered to: sch !test · 5 shown, 4 hidden`. The tree loads one level per expand,
+  so the totals cover the levels expanded so far and grow as you expand more (a function that appears under
+  several expanded parents is counted under each). Before anything is expanded, the line shows the query
+  only. (The References view already showed its own counts.)
+
 ## [0.1.34]
 
 ### Fixed
